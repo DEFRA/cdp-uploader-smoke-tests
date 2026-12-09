@@ -1,13 +1,9 @@
 import { validate } from 'uuid'
+import { describe, expect, it, vi } from 'vitest'
 
-import { config } from '~/src/config'
-import {
-  getStatus,
-  initiateUpload,
-  uploadFile
-} from '~/src/helpers/uploader-fetch'
-import { uploadEventuallyReady } from '~/src/helpers/upload-eventually-ready'
-import FormData from 'form-data'
+import { config } from '#/config'
+import { getStatus, initiateUpload, uploadFile } from '#/helpers/uploader-fetch'
+import { uploadEventuallyReady } from '#/helpers/upload-eventually-ready'
 import { readFile } from 'node:fs/promises'
 
 const uploaderBaseUrl = config.get('uploaderBaseUrl')
@@ -33,19 +29,27 @@ const initiateRequest = {
 async function fileUpload(uploadId, filename) {
   const file = await readFile(`./testdata/${filename}`)
 
+  const contentType = filename.endsWith('.pdf')
+    ? 'application/pdf'
+    : 'text/plain'
+
   const uploadRequest = new FormData()
   uploadRequest.append('field1', 'val1')
   uploadRequest.append('field2', 'val2')
   uploadRequest.append('field3', 'val3')
   uploadRequest.append('field3', 'val4')
   uploadRequest.append('field4', '')
-  uploadRequest.append('file', file, filename)
+  uploadRequest.append(
+    'file',
+    new Blob([file], { type: contentType }),
+    filename
+  )
 
-  return await uploadFile(uploadId, uploadRequest)
+  return uploadFile(uploadId, uploadRequest)
 }
 
 describe('CDP File uploader Smoke Test', () => {
-  jest.setTimeout(scanTimeout)
+  vi.setConfig({ testTimeout: scanTimeout })
 
   it('should initiate a file upload', async () => {
     const { uploadId, uploadUrl, statusUrl } =
@@ -59,6 +63,7 @@ describe('CDP File uploader Smoke Test', () => {
     expect(validate(uploadId)).toBeTruthy()
     expect(uploadUrl).toMatch(expectedUploadUrl)
     expect(statusUrl).toMatch(`${uploaderBaseUrl}/status/${uploadId}`)
+
     const { uploadStatus } = await getStatus(statusUrl)
     expect(uploadStatus).toEqual('initiated')
   })
@@ -66,6 +71,7 @@ describe('CDP File uploader Smoke Test', () => {
   it('should upload a file', async () => {
     const { uploadId, statusUrl } = await initiateUpload(initiateRequest)
     const statusCode = await fileUpload(uploadId, cleanFilename)
+
     expect(statusCode).toEqual(302)
 
     const {
@@ -76,7 +82,6 @@ describe('CDP File uploader Smoke Test', () => {
     expect(validate(uploadId)).toBeTruthy()
     expect(validate(file.fileId)).toBeTruthy()
     expect(file.filename).toEqual(cleanFilename)
-    // Virus scanning may already be complete
     expect(['pending', 'ready']).toContain(uploadStatus)
     expect(['pending', 'complete']).toContain(file.fileStatus)
   })
@@ -84,12 +89,14 @@ describe('CDP File uploader Smoke Test', () => {
   it('should scan file as clean', async () => {
     const { uploadId, statusUrl } = await initiateUpload(initiateRequest)
     const statusCode = await fileUpload(uploadId, cleanFilename)
+
     expect(statusCode).toEqual(302)
 
     const { isUploadReady } = await uploadEventuallyReady(statusUrl)
     expect(isUploadReady).toBeTruthy()
 
     const status = await getStatus(statusUrl)
+
     expect(status).toMatchObject({
       uploadStatus: 'ready',
       form: {
@@ -111,12 +118,14 @@ describe('CDP File uploader Smoke Test', () => {
   it('should scan pdf as clean', async () => {
     const { uploadId, statusUrl } = await initiateUpload(initiateRequest)
     const statusCode = await fileUpload(uploadId, cleanPdfFilename)
+
     expect(statusCode).toEqual(302)
 
     const { isUploadReady } = await uploadEventuallyReady(statusUrl)
     expect(isUploadReady).toBeTruthy()
 
     const status = await getStatus(statusUrl)
+
     expect(status).toMatchObject({
       uploadStatus: 'ready',
       form: {
@@ -139,6 +148,7 @@ describe('CDP File uploader Smoke Test', () => {
   it('should reject file as infected', async () => {
     const { uploadId, statusUrl } = await initiateUpload(initiateRequest)
     const statusCode = await fileUpload(uploadId, virusFilename)
+
     expect(statusCode).toEqual(302)
 
     const { isUploadReady } = await uploadEventuallyReady(statusUrl)

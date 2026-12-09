@@ -63,7 +63,7 @@ open allure-results/index.html
 ### Environment Config
 
 As the environment runner is isolated it does not get injected with `cdp-app-config`
-so the environment variables are set `~/src/config/index.js`.
+so the environment variables are set `#/config/index.js`.
 
 `CDP_UPLOADER_BASE_URL` is assumed to be
 
