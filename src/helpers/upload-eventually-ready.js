@@ -1,7 +1,7 @@
 import { setTimeout } from 'node:timers/promises'
 
-import { config } from '~/src/config'
-import { getStatus } from '~/src/helpers/uploader-fetch'
+import { config } from '#/config'
+import { getStatus } from '#/helpers/uploader-fetch'
 
 const pollInterval = config.get('uploadScanInterval')
 const maxAttempts = config.get('uploadMaxAttempts')
